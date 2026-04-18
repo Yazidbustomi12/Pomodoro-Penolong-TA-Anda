@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro TA</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e0e;
+    --surface: #1a1a1a;
+    --border: #2a2a2a;
+    --text: #f0ede6;
+    --muted: #666;
+    --work: #e8c547;
+    --break: #4ecdc4;
+    --long: #ff6b6b;
+    --accent: var(--work);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow: hidden;
+  }
+
+  /* Background grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+  }
+
+  .header {
+    text-align: center;
+  }
+
+  .title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .mode-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    transition: color 0.4s ease;
+  }
+
+  /* Mode tabs */
+  .modes {
+    display: flex;
+    gap: 8px;
+    background: var(--surface);
+    padding: 5px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+
+  .mode-btn {
+    padding: 8px 16px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .mode-btn.active {
+    background: var(--accent);
+    color: #000;
+    transition: background 0.4s ease, color 0.2s;
+  }
+
+  /* Timer ring */
+  .timer-wrap {
+    position: relative;
+    width: 260px;
+    height: 260px;
+  }
+
+  .ring-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 6;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 723;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s ease;
+    filter: drop-shadow(0 0 8px var(--accent));
+  }
+
+  .timer-inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .timer-display {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 72px;
+    line-height: 1;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+
+  .session-count {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* Pomodoro dots */
+  .dots {
+    display: flex;
+    gap: 8px;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: transparent;
+    transition: all 0.3s;
+  }
+
+  .dot.filled {
+    background: var(--work);
+    border-color: var(--work);
+    box-shadow: 0 0 6px var(--work);
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .btn-main {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #000;
+    cursor: pointer;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+
+  .btn-main:hover { transform: scale(1.06); }
+  .btn-main:active { transform: scale(0.96); }
+
+  .btn-small {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .btn-small:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Task reminder */
+  .task-box {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .task-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .task-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    outline: none;
+    resize: none;
+    line-height: 1.5;
+  }
+
+  .task-input::placeholder { color: #444; }
+
+  /* Stats bar */
+  .stats {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+
+  .stat {
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    color: var(--accent);
+    transition: color 0.4s;
+  }
+
+  .stat-name {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Pulse animation when running */
+  @keyframes pulse-ring {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .running .ring-progress {
+    animation: none;
+  }
+
+  /* Break mode glow */
+  body.break-mode { --accent: var(--break); }
+  body.long-mode { --accent: var(--long); }
+
+  /* Notification bar */
+  .notif {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--accent);
+    color: #000;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    letter-spacing: 2px;
+    padding: 12px 24px;
+    border-radius: 30px;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 100;
+    white-space: nowrap;
+  }
+
+  .notif.show {
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="notif" id="notif">🔔 Waktunya istirahat!</div>
+
+<div class="container">
+  <div class="header">
+    <div class="title">Pomodoro Timer · TA Arsitektur</div>
+    <div class="mode-label" id="modeLabel">FOKUS KERJA</div>
+  </div>
+
+  <div class="modes">
+    <button class="mode-btn active" onclick="setMode('work')">Fokus 25'</button>
+    <button class="mode-btn" onclick="setMode('break')">Istirahat 5'</button>
+    <button class="mode-btn" onclick="setMode('long')">Istirahat 30'</button>
+  </div>
+
+  <div class="timer-wrap">
+    <svg class="ring-svg" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="115"/>
+      <circle class="ring-progress" id="ring" cx="130" cy="130" r="115"/>
+    </svg>
+    <div class="timer-inner">
+      <div class="timer-display" id="timerDisplay">25:00</div>
+      <div class="session-count" id="sessionCount">SESI 1</div>
+    </div>
+  </div>
+
+  <div class="dots" id="dots">
+    <div class="dot" id="d0"></div>
+    <div class="dot" id="d1"></div>
+    <div class="dot" id="d2"></div>
+    <div class="dot" id="d3"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-small" onclick="resetTimer()" title="Reset">↺</button>
+    <button class="btn-main" id="playBtn" onclick="toggleTimer()">▶</button>
+    <button class="btn-small" onclick="skipMode()" title="Skip">⏭</button>
+  </div>
+
+  <div class="task-box">
+    <div class="task-label">🎯 Target sesi ini</div>
+    <textarea class="task-input" id="taskInput" rows="2" placeholder="Tulis apa yang mau diselesaikan sekarang..."></textarea>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-val" id="statSessions">0</div>
+      <div class="stat-name">Sesi Selesai</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statFocus">0</div>
+      <div class="stat-name">Menit Fokus</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statStreak">0</div>
+      <div class="stat-name">Streak Hari</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const MODES = {
+    work:  { label: 'FOKUS KERJA',    duration: 25 * 60, color: '#e8c547', bodyClass: '' },
+    break: { label: 'ISTIRAHAT',      duration:  5 * 60, color: '#4ecdc4', bodyClass: 'break-mode' },
+    long:  { label: 'ISTIRAHAT PANJANG', duration: 30 * 60, color: '#ff6b6b', bodyClass: 'long-mode' },
+  };
+
+  let mode = 'work';
+  let timeLeft = MODES.work.duration;
+  let running = false;
+  let interval = null;
+  let sessionsCompleted = 0;
+  let totalFocusMinutes = 0;
+  let streak = parseInt(localStorage.getItem('ta_streak') || '0');
+  let lastDate = localStorage.getItem('ta_lastdate') || '';
+
+  const circumference = 2 * Math.PI * 115; // ~723
+
+  function setMode(m, auto = false) {
+    if (running && !auto) { clearInterval(interval); running = false; }
+    mode = m;
+    timeLeft = MODES[m].duration;
+    document.querySelectorAll('.mode-btn').forEach((b, i) => {
+      b.classList.toggle('active', ['work','break','long'][i] === m);
+    });
+    document.getElementById('modeLabel').textContent = MODES[m].label;
+    document.body.className = MODES[m].bodyClass;
+    updateDisplay();
+    updateRing(1);
+    if (!auto) { document.getElementById('playBtn').textContent = '▶'; running = false; }
+  }
+
+  function toggleTimer() {
+    if (running) {
+      clearInterval(interval);
+      running = false;
+      document.getElementById('playBtn').textContent = '▶';
+    } else {
+      running = true;
+      document.getElementById('playBtn').textContent = '⏸';
+      interval = setInterval(tick, 1000);
+    }
+  }
+
+  function tick() {
+    if (timeLeft <= 0) {
+      clearInterval(interval);
+      running = false;
+      onComplete();
+      return;
+    }
+    timeLeft--;
+    updateDisplay();
+    updateRing(timeLeft / MODES[mode].duration);
+  }
+
+  function onComplete() {
+    document.getElementById('playBtn').textContent = '▶';
+    if (mode === 'work') {
+      sessionsCompleted++;
+      totalFocusMinutes += 25;
+      updateDots();
+      updateStats();
+      updateStreak();
+      showNotif('✅ Sesi selesai! Istirahat dulu.');
+      // auto switch to break
+      setTimeout(() => {
+        const next = (sessionsCompleted % 4 === 0) ? 'long' : 'break';
+        setMode(next, true);
+        toggleTimer();
+      }, 1500);
+    } else {
+      showNotif('💪 Istirahat selesai! Balik kerja!');
+      setTimeout(() => {
+        setMode('work', true);
+        toggleTimer();
+      }, 1500);
+    }
+  }
+
+  function updateDisplay() {
+    const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+    const s = String(timeLeft % 60).padStart(2, '0');
+    document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+    document.getElementById('sessionCount').textContent = `SESI ${sessionsCompleted + 1}`;
+    document.title = `${m}:${s} · Pomodoro TA`;
+  }
+
+  function updateRing(fraction) {
+    const offset = circumference * (1 - fraction);
+    document.getElementById('ring').style.strokeDashoffset = offset;
+  }
+
+  function updateDots() {
+    for (let i = 0; i < 4; i++) {
+      document.getElementById(`d${i}`).classList.toggle('filled', i < (sessionsCompleted % 4) || (sessionsCompleted % 4 === 0 && sessionsCompleted > 0 && i === 3));
+    }
+    if (sessionsCompleted % 4 === 0 && sessionsCompleted > 0) {
+      setTimeout(() => {
+        for (let i = 0; i < 4; i++) document.getElementById(`d${i}`).classList.remove('filled');
+      }, 1600);
+    }
+  }
+
+  function updateStats() {
+    document.getElementById('statSessions').textContent = sessionsCompleted;
+    document.getElementById('statFocus').textContent = totalFocusMinutes;
+    document.getElementById('statStreak').textContent = streak;
+  }
+
+  function updateStreak() {
+    const today = new Date().toDateString();
+    if (lastDate !== today) {
+      if (lastDate === new Date(Date.now() - 86400000).toDateString()) {
+        streak++;
+      } else if (lastDate !== today) {
+        streak = 1;
+      }
+      lastDate = today;
+      localStorage.setItem('ta_streak', streak);
+      localStorage.setItem('ta_lastdate', today);
+    }
+    document.getElementById('statStreak').textContent = streak;
+  }
+
+  function resetTimer() {
+    clearInterval(interval);
+    running = false;
+    timeLeft = MODES[mode].duration;
+    document.getElementById('playBtn').textContent = '▶';
+    updateDisplay();
+    updateRing(1);
+  }
+
+  function skipMode() {
+    clearInterval(interval);
+    running = false;
+    const next = mode === 'work' ? 'break' : 'work';
+    setMode(next);
+  }
+
+  function showNotif(msg) {
+    const n = document.getElementById('notif');
+    n.textContent = msg;
+    n.classList.add('show');
+    setTimeout(() => n.classList.remove('show'), 3000);
+  }
+
+  // Init
+  updateDisplay();
+  updateRing(1);
+  updateStats();
+  document.getElementById('statStreak').textContent = streak;
+</script>
+</body>
+</html>
